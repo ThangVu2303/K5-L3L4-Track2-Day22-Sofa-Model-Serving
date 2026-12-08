@@ -1,6 +1,6 @@
 {
- "max_mean_kld": null,
- "min_same_top_pct": null,
- "max_vi_drop_pts": null,
- "why": ""
+ "max_mean_kld": 0.05,
+ "min_same_top_pct": 90,
+ "max_vi_drop_pts": 6.7,
+ "why": "Trợ lý Vận hành gọi tool và trả số liệu nên chỉ chấp nhận bản quant gần như không đổi token đầu (≥ 90 % trùng, KLD ≤ 0,05 so với BF16); bộ tiếng Việt chỉ có 30 câu (1 câu = 3,3 điểm) nên cho phép tụt tối đa 2 câu so với bản lớn nhất để không trượt vì nhiễu một câu."
 }
