@@ -81,7 +81,7 @@ Base logits: tự tính từ Qwen3-1.7B **BF16** (`unsloth/Qwen3-1.7B-GGUF`, sha
 
 Cả hai bản đều qua ngưỡng KLD và cửa 3, nhưng **trượt same-top ≥ 90 %**: Q8_0 thiếu 1 điểm, Q4_K_M thiếu 4,4 điểm. Chúng tôi không nới ngưỡng sau khi thấy số.
 
-**Chẩn đoán vì sao Q8_0 chỉ trùng 89 %** (đo thêm sau khi có kết quả, log ở `F:\lab22-diag`, không nằm trong `results/`). Số mẫu của GV cho Q8_0 (0.6B, Metal) là 98 % same-top. Chúng tôi tính lại base bằng bản **CPU** của cùng build b12977 rồi so:
+**Chẩn đoán vì sao Q8_0 chỉ trùng 89 %** (đo thêm sau khi có kết quả gate, không thay kết quả chính thức; số, sai số và lệnh ở `results/kld_backend_diag.json`). Số mẫu của GV cho Q8_0 (0.6B, Metal) là 98 % same-top. Chúng tôi tính lại base bằng bản **CPU** của cùng build b12977 rồi so:
 
 | So với base tính bằng CPU | Mean KLD | Same-top |
 |---|---|---|
@@ -134,3 +134,23 @@ Cấu hình đo: Qwen3-1.7B-Q8_0, tải **open-loop Poisson** (request không ch
 - **Tải tổng hợp:** mọi request dùng chung prefix 3k token, đã warm-up, output cố định 32 token. Tải thật có prefix khác nhau và câu trả lời dài hơn sẽ có knee thấp hơn. Chúng tôi chưa đo `--prefix unique`, cửa 2 (context dài) và `-np 8`.
 - **Ngưỡng gate và dự đoán:** dự đoán task 2 về `--cache-reuse` không độc lập vì README đã nêu kết quả. Ngưỡng same-top 90 % là lựa chọn của nhóm. Với ngưỡng mẫu 85 % của GV thì Q8_0 sẽ qua, nhưng chúng tôi giữ ngưỡng đã ghi trước khi đo.
 - **Starter đã sửa cho Windows** (`servekit/server.py`): tìm `llama-server.exe` trong `LLAMA_BIN_DIR`, tắt server bằng `terminate()` thay cho SIGINT. Không đổi cách đo. 41 test vẫn pass.
+
+## Cách chạy lại
+
+Môi trường: Windows 11, Python 3.11.9 (chỉ stdlib), llama.cpp **b12977** bản `llama-b12977-bin-win-vulkan-x64.zip` (commit 1579b0254) từ github.com/ggml-org/llama.cpp/releases. Model tải bằng `python tools/get_models.py --tier 8gb` (đã kiểm sha256). Bản BF16 làm base KLD tải tay từ `unsloth/Qwen3-1.7B-GGUF` (sha256 `3412cc86f04dd7b49cb5fe05249690a95d643ee0f1f980cd5e777a8f40eb37f9`). Lệnh đầy đủ của từng lần chạy server có trong trường `argv` của `results/*.json`.
+
+```powershell
+$env:LLAMA_BIN_DIR = "F:\llama.cpp\vulkan"      # thư mục có llama-server.exe, llama-bench.exe, llama-perplexity.exe
+$env:N22_MODELS    = "F:\lab22-models"
+$env:GGML_VK_VISIBLE_DEVICES = "0"              # chỉ RTX 3050; không có biến này Vulkan thấy cả Intel UHD
+$env:PYTHONUTF8    = "1"                        # console Windows cp1252: thiếu biến này script lỗi khi in "→"
+
+python steps/1_kv.py --model F:\lab22-models\Qwen3-1.7B-Q4_K_M.gguf --config data/configs/Qwen3-1.7B.json --cache-types f16 q8_0
+python steps/2_prompt_order.py --model F:\lab22-models\Qwen3-1.7B-Q4_K_M.gguf --trim-demo
+# submission/gate.json phải có ngưỡng trước bước này
+python steps/3_quant.py --models F:\lab22-models\Qwen3-1.7B-Q4_K_M.gguf F:\lab22-models\Qwen3-1.7B-Q8_0.gguf --base-model F:\lab22-models\Qwen3-1.7B-BF16.gguf
+python steps/4_sweep.py --model F:\lab22-models\Qwen3-1.7B-Q8_0.gguf --np 1 2 4 --slo-ttft 2 --slo-itl 0.1
+python verify.py
+```
+
+Các tham số đều để mặc định của starter, trừ những gì ghi ở trên: task 2 dùng 20 lượt, `n_predict 8`. Task 3 dùng `-c 512`, 8 chunk, `llama-bench` 5 lần lặp. Task 4 dùng 20 request mỗi mức, seed 22, `n_predict 32`, prefix chung. Starter chạy trên Windows cần bản `servekit/server.py` đã sửa trong repo này. Phép chẩn đoán CPU/Vulkan chạy `llama-perplexity` trực tiếp bằng bản CPU và bản Vulkan của cùng build; lệnh ghi trong `results/kld_backend_diag.json`.

@@ -1,0 +1,78 @@
+{
+ "created": "2026-12-08T21:51:12+0700",
+ "purpose": "Chẩn đoán sau khi có kết quả gate (results/quant.json): same-top thấp của Q8_0 do bản quant hay do backend Vulkan? Không thay kết quả gate chính thức.",
+ "engine": "llama.cpp b12977 (commit 1579b0254), bản win-cpu-x64 và win-vulkan-x64",
+ "env": {
+  "GGML_VK_VISIBLE_DEVICES": "0"
+ },
+ "base": {
+  "model": "Qwen3-1.7B-BF16.gguf",
+  "sha256": "3412cc86f04dd7b49cb5fe05249690a95d643ee0f1f980cd5e777a8f40eb37f9",
+  "backend": "cpu",
+  "text": "data/logix/kld_text.txt",
+  "ctx": 512,
+  "chunks": 8,
+  "cmd": "llama-perplexity -m Qwen3-1.7B-BF16.gguf -f data/logix/kld_text.txt -c 512 --chunks 8 --kl-divergence-base base-cpu.kld"
+ },
+ "cmd_template": "llama-perplexity -m <model> --kl-divergence-base base-cpu.kld --kl-divergence -c 512 --chunks 8   (chạy bằng bản cpu hoặc vulkan)",
+ "rows_vs_cpu_base": [
+  {
+   "model": "Qwen3-1.7B-Q8_0.gguf",
+   "backend": "cpu",
+   "mean_kld": 0.001497,
+   "mean_kld_err": 0.00043,
+   "same_top_pct": 97.206,
+   "same_top_err": 0.365,
+   "ppl_ratio": 1.002931,
+   "binary": "llama-b12977-bin-win-cpu-x64/llama-perplexity.exe"
+  },
+  {
+   "model": "Qwen3-1.7B-Q8_0.gguf",
+   "backend": "vulkan",
+   "mean_kld": 0.004943,
+   "mean_kld_err": 0.000969,
+   "same_top_pct": 88.873,
+   "same_top_err": 0.696,
+   "ppl_ratio": 1.008383,
+   "binary": "llama-b12977-bin-win-vulkan-x64/llama-perplexity.exe"
+  },
+  {
+   "model": "Qwen3-1.7B-Q4_K_M.gguf",
+   "backend": "cpu",
+   "mean_kld": 0.021276,
+   "mean_kld_err": 0.001196,
+   "same_top_pct": 89.461,
+   "same_top_err": 0.68,
+   "ppl_ratio": 1.015548,
+   "binary": "llama-b12977-bin-win-cpu-x64/llama-perplexity.exe"
+  },
+  {
+   "model": "Qwen3-1.7B-Q4_K_M.gguf",
+   "backend": "vulkan",
+   "mean_kld": 0.021958,
+   "mean_kld_err": 0.001223,
+   "same_top_pct": 85.735,
+   "same_top_err": 0.774,
+   "ppl_ratio": 1.01979,
+   "binary": "llama-b12977-bin-win-vulkan-x64/llama-perplexity.exe"
+  },
+  {
+   "model": "Qwen3-1.7B-BF16.gguf",
+   "backend": "vulkan",
+   "mean_kld": 0.000181,
+   "mean_kld_err": 0.000156,
+   "same_top_pct": 99.608,
+   "same_top_err": 0.138,
+   "ppl_ratio": 1.000692,
+   "binary": "llama-b12977-bin-win-vulkan-x64/llama-perplexity.exe"
+  }
+ ],
+ "extra_vulkan_base_check": {
+  "note": "BF16 (Vulkan) so với base tính bằng Vulkan (results/Qwen3-1.7B-BF16.kld, base dùng trong results/quant.json); chỉ ghi lại từ output console, không lưu log",
+  "same_top_pct": 99.951,
+  "same_top_err": 0.049,
+  "ppl_ratio": 1.000803
+ },
+ "conclusion": "Base logits tốt (BF16 Vulkan ≈ CPU, same-top 99,6 %). Cùng file Q8_0: CPU 97,2 % same-top (qua cửa 1), Vulkan 88,9 % (trượt) → phần lệch thêm đến từ đường tính ma trận lượng tử hoá của backend Vulkan trên máy này.",
+ "device_note": "llama-perplexity ở mức log mặc định không in thiết bị; backend xác định bằng bản build đã chạy. Bản Vulkan cùng build và cùng GGML_VK_VISIBLE_DEVICES=0 đã được xác nhận offload 29/29 layer lên RTX 3050 trong log llama-server (results/logs/, không commit; xem REPORT mục 1)."
+}
